@@ -1,17 +1,207 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>recsys-als — demo</title>
+<title>recsys-als — Recommender from scratch</title>
+<meta name="description" content="recsys-als implements alternating least squares in pure NumPy — no recommender libraries — and measures it against a global-mean baseline with RMSE and precision@5 on held-out ratings.">
 <style>
-body{font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecf4;margin:0;padding:48px 20px}
-main{max-width:720px;margin:auto}
-h1{font-size:2rem;margin-bottom:4px} .tag{color:#8ea2c9;margin-top:0}
-table{border-collapse:collapse;margin:20px 0} td{border:1px solid #2a3555;padding:8px 14px}
-a{color:#6cb2f5} .warn{position:fixed;right:10px;bottom:8px;font-size:11px;opacity:.55}
-</style></head><body><main>
-<h1>recsys-als</h1><p class="tag">ALS recommender from scratch</p>
-<p>Matrix factorization with alternating least squares implemented in NumPy, evaluated with RMSE and precision@k.</p>
-<table><tr><td>Test RMSE</td><td>0.9094</td></tr><tr><td>Mean baseline RMSE</td><td>1.0230</td></tr><tr><td>Precision@5</td><td>0.1027</td></tr></table>
-<p>Source, tests and full README: <a href="https://github.com/vivekghodekar001/recsys-als">github.com/vivekghodekar001/recsys-als</a></p>
-</main><div class="warn">Demo project · synthetic/bundled data · metrics from local runs</div>
+:root{--accent:#4338CA;--accent-soft:#EEF2FF;--bg:#F8FAFC;--surface:#FFFFFF;--surface-2:#F1F5F9;
+--text:#0F172A;--muted:#475569;--border:#E2E8F0;--success:#15803D;--danger:#B91C1C;--warning:#B45309;
+--radius:16px;--shadow:0 1px 3px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);
+--font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.6;font-size:16px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.nav{display:flex;align-items:center;gap:16px;min-height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.05rem;color:var(--text)}
+.logo:hover{text-decoration:none}
+.logo-mark{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;flex:none}
+.nav-links{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nav-links a{color:var(--muted);font-weight:600;padding:10px 12px;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+.nav-links a:hover{color:var(--text);text-decoration:none;background:var(--surface-2)}
+.badge{display:inline-flex;align-items:center;gap:6px;background:#DCFCE7;color:#166534;font-weight:700;font-size:.78rem;padding:5px 10px;border-radius:999px}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--success)}
+.hero{padding:56px 0 28px}
+.eyebrow{color:var(--accent);font-weight:800;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem;margin:0 0 10px}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.08;margin:0 0 14px;letter-spacing:-.02em}
+.lede{font-size:1.15rem;color:var(--muted);max-width:720px;margin:0 0 24px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 20px;border-radius:12px;font-weight:700;border:1px solid transparent;cursor:pointer;font-size:1rem;font-family:inherit}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{filter:brightness(.92);text-decoration:none}
+.btn-ghost{background:var(--surface);border-color:var(--border);color:var(--text)}
+.btn-ghost:hover{background:var(--surface-2);text-decoration:none}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:8px 0 8px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.stat .v{font-size:1.6rem;font-weight:800;letter-spacing:-.01em}
+.stat .k{color:var(--muted);font-size:.9rem;font-weight:600}
+.banner{margin:26px 0 6px;border-radius:20px;overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow)}
+.banner img{display:block;width:100%;height:auto}
+section{padding:34px 0}
+h2{font-size:1.7rem;letter-spacing:-.01em;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:760px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+label{font-weight:700;display:block;margin:14px 0 6px}
+input[type=text],textarea,select{width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:12px;font:inherit;background:#fff;color:var(--text);min-height:48px}
+textarea{min-height:96px;resize:vertical}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--border);background:var(--surface-2);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:600;min-height:44px;font-family:inherit}
+.chip:hover{border-color:var(--accent)}
+.result{margin-top:18px;background:var(--accent-soft);border:1px solid var(--border);border-radius:14px;padding:16px}
+.result:empty{display:none}
+.meter{height:14px;background:#E2E8F0;border-radius:999px;overflow:hidden;margin:8px 0}
+.meter>div{height:100%;background:var(--accent);border-radius:999px;transition:width .4s ease}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left}
+th{font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px}
+pre{background:#0F172A;color:#E2E8F0;border-radius:14px;padding:18px;overflow-x:auto;font-family:var(--mono);font-size:.9rem;line-height:1.55;margin:0}
+code{font-family:var(--mono);font-size:.92em;background:var(--surface-2);padding:2px 6px;border-radius:6px}
+pre code{background:none;padding:0}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:1.05rem}
+.step p{margin:0;color:var(--muted)}
+canvas.chart{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--border);border-radius:14px}
+.note{color:var(--muted);font-size:.92rem}
+.warn{position:fixed;right:10px;bottom:8px;font-size:11px;color:#64748B;background:rgba(255,255,255,.85);padding:3px 8px;border-radius:8px;z-index:20}
+footer{border-top:1px solid var(--border);padding:28px 0 44px;color:var(--muted);margin-top:20px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:.82rem}
+.pill-ok{background:#DCFCE7;color:#166534}.pill-bad{background:#FEE2E2;color:#991B1B}.pill-mid{background:#FEF3C7;color:#92400E}
+.heat{display:grid;gap:3px}
+.heat div{aspect-ratio:1;border-radius:3px}
+details{border:1px solid var(--border);border-radius:12px;padding:12px 16px;background:#fff}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<header><div class="wrap nav">
+<a class="logo" href="#top"><span class="logo-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1Z"/></svg></span>recsys-als</a>
+<nav class="nav-links" aria-label="Main">
+<a href="#demo">Live demo</a><a href="#results">Results</a><a href="#how">How it works</a>
+<span class="badge"><span class="dot"></span>Live on Vercel</span>
+<a href="https://github.com/vivekghodekar001/recsys-als" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5A11.5 11.5 0 0 0 .5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 1.3.4.7 1.6.7 1.6v2.4c0 .4.2.7.8.6A11.5 11.5 0 0 0 23.5 12 11.5 11.5 0 0 0 12 .5Z"/></svg> GitHub</a>
+</nav></div></header>
+<main id="top" class="wrap">
+<div class="hero">
+<p class="eyebrow">Recommender systems · NumPy</p>
+<h1>Matrix factorization, built from scratch.</h1>
+<p class="lede">recsys-als implements alternating least squares in pure NumPy — no recommender libraries — and measures it against a global-mean baseline with RMSE and precision@5 on held-out ratings.</p>
+<div class="cta"><a class="btn btn-primary" href="#demo">Try the live demo</a>
+<a class="btn btn-ghost" href="https://github.com/vivekghodekar001/recsys-als" target="_blank" rel="noopener">View source &amp; tests</a></div>
+<div class="stats"><div class="stat"><div class="v">0.9094</div><div class="k">ALS test RMSE</div></div><div class="stat"><div class="v">1.0230</div><div class="k">Mean-baseline RMSE</div></div><div class="stat"><div class="v">0.1027</div><div class="k">Precision@5</div></div><div class="stat"><div class="v">3</div><div class="k">Tests passing</div></div></div>
+<div class="banner"><img src="assets/banner.png" alt="recsys-als project banner" loading="lazy"></div>
+</div>
+<section id="demo"><h2>Live demo</h2><p class="sub">Use it on your own ratings: paste user,item,rating rows, train ALS in your browser, and get recommendations plus held-out RMSE against the mean baseline.</p>
+<div class="card">
+<label for="ratingsIn">Ratings (one per line: user,item,rating)</label>
+<textarea id="ratingsIn"></textarea>
+<div class="chips"><button class="chip" type="button" id="recSample">Load synthetic example (60 viewers × 40 titles)</button></div>
+<button class="btn btn-primary" id="trainAls" type="button">Train ALS &amp; recommend</button>
+<button class="btn btn-ghost" id="dlRec" type="button">Download recommendations (CSV)</button>
+<label for="userSel">Recommend for user</label>
+<select id="userSel"></select>
+<div class="result" id="recOut" aria-live="polite"></div>
+</div>
+</section>
+<section id="results"><h2>Measured results</h2><p class="sub">Measured on synthetic ratings: 60 users × 40 items, rank-5 ground truth, 35% density, 158 held-out ratings (seed 11).</p>
+<div class="table-wrap"><table><thead><tr><th>Metric</th><th class="num">Value</th></tr></thead><tbody>
+<tr><td>ALS test RMSE</td><td class="num"><strong>0.9094</strong></td></tr>
+<tr><td>Global-mean baseline RMSE</td><td class="num">1.0230</td></tr>
+<tr><td>Precision@5</td><td class="num">0.1027</td></tr>
+<tr><td>Held-out ratings</td><td class="num">158</td></tr></tbody></table></div>
+<p class="note">ALS beats the mean baseline by about 11% on RMSE. Precision@5 is modest because only ratings ≥ 4.0 count as relevant in a sparse synthetic matrix.</p>
+</section>
+<section id="how"><h2>How it works</h2><p class="sub">Alternate two ridge regressions until user and item factors agree with the observed ratings.</p>
+<div class="grid3"><div class="step"><div class="n">1</div><h3>Generate ratings</h3><p>Known rank-5 latent factors create ratings, so recovery can be measured.</p></div><div class="step"><div class="n">2</div><h3>Alternate solves</h3><p>Fix items, solve users; fix users, solve items — 30 rounds with ridge regularization.</p></div><div class="step"><div class="n">3</div><h3>Evaluate held-out</h3><p>RMSE and precision@5 on ratings the model never saw.</p></div></div>
+<div class="card" style="margin-top:20px"><h3 style="margin-top:0">Run it yourself</h3>
+<pre><code>git clone https://github.com/vivekghodekar001/recsys-als.git
+cd recsys-als
+pip install -r requirements.txt pytest
+python -m pytest -q
+PYTHONPATH=src python scripts/run_demo.py</code></pre>
+<p class="note" style="margin-bottom:0">Limitations: synthetic ratings only, no cold-start handling, explicit-feedback ALS with dense NumPy loops — fine for demos, not million-scale catalogs.</p></div>
+</section>
+</main>
+<footer><div class="wrap"><strong>recsys-als</strong> · Built by Vivek Ghodekar · Python 3.11 · MIT License ·
+<a href="https://github.com/vivekghodekar001/recsys-als" target="_blank" rel="noopener">github.com/vivekghodekar001/recsys-als</a>
+<br><span class="note">Demo project · synthetic/bundled data · metrics measured from local runs. Browser demos are labeled where they replicate the Python logic.</span></div></footer>
+<div class="warn">Demo project · synthetic/bundled data · metrics from local runs</div>
+<script>
+const $=id=>document.getElementById(id);
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function parseNums(t){return t.split(/[\s,;]+/).map(Number).filter(v=>Number.isFinite(v))}
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+function gaussGen(rand){return(m,s)=>{let u=0,v=0;while(!u)u=rand();while(!v)v=rand();return m+s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}}
+function solve(A,b){const n=b.length;const M=A.map((r,i)=>[...r,b[i]]);
+for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
+const d=M[c][c]||1e-12;for(let j=c;j<=n;j++)M[c][j]/=d;
+for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c];for(let j=c;j<=n;j++)M[r][j]-=f*M[c][j]}}
+return M.map(r=>r[n])}
+function ridgeFit(X,y,alpha){const d=X[0].length;const A=Array.from({length:d},()=>Array(d).fill(0));const b=Array(d).fill(0);
+X.forEach((row,i)=>{for(let j=0;j<d;j++){b[j]+=row[j]*y[i];for(let k=0;k<d;k++)A[j][k]+=row[j]*row[k]}});
+for(let j=0;j<d;j++)A[j][j]+=alpha;return solve(A,b)}
+function logisticTrain(X,y,iters,lr){const d=X[0].length;const mu=[],sd=[];
+for(let j=0;j<d;j++){const col=X.map(r=>r[j]);const m=col.reduce((a,b)=>a+b,0)/col.length;mu.push(m);sd.push(Math.sqrt(col.reduce((a,b)=>a+(b-m)*(b-m),0)/col.length)||1)}
+const Z=X.map(r=>r.map((v,j)=>(v-mu[j])/sd[j]));let w=Array(d).fill(0),b=0;
+for(let it=0;it<(iters||400);it++){const gw=Array(d).fill(0);let gb=0;
+Z.forEach((z,i)=>{const p=1/(1+Math.exp(-(b+z.reduce((a,v,j)=>a+v*w[j],0))));const e=p-y[i];gb+=e;z.forEach((v,j)=>gw[j]+=e*v)});
+w=w.map((v,j)=>v-(lr||0.1)*gw[j]/Z.length);b-=(lr||0.1)*gb/Z.length}
+return {w,b,mu,sd,predict:x=>1/(1+Math.exp(-(b+x.reduce((a,v,j)=>a+((v-mu[j])/sd[j])*w[j],0))))}}
+function aucScore(y,p){const pairs=y.map((v,i)=>[p[i],v]).sort((a,b)=>a[0]-b[0]);let rank=0,pos=0,neg=0;const ranks=[];
+for(let i=0;i<pairs.length;i++){let j=i;while(j<pairs.length&&pairs[j][0]===pairs[i][0])j++;const avg=(i+1+j)/2;for(let k=i;k<j;k++)ranks[k]=avg;i=j-1}
+pairs.forEach((pr,i)=>{if(pr[1]===1){rank+=ranks[i];pos++}else neg++});return pos&&neg?(rank-pos*(pos+1)/2)/(pos*neg):0}
+
+let trained=null;
+function sampleCsv(){const rand=rng(11);const g=gaussGen(rand);const NU=60,NI=40,RK=5;
+const U=Array.from({length:NU},()=>Array.from({length:RK},()=>g(0,1)));
+const V=Array.from({length:NI},()=>Array.from({length:RK},()=>g(0,1)));const lines=['user,item,rating'];
+for(let u=0;u<NU;u++)for(let i=0;i<NI;i++){if(rand()<0.35){let v=3.5+0.5*U[u].reduce((a,x,k)=>a+x*V[i][k],0)+g(0,0.4);v=Math.max(1,Math.min(5,v));lines.push('user'+(u+1)+',title'+(i+1)+','+v.toFixed(2))}}
+return lines.join('\n')}
+function parseRatings(t){const rows=[];t.split('\n').forEach(line=>{const p=line.split(',').map(s=>s.trim());
+if(p.length===3&&Number.isFinite(Number(p[2])))rows.push({u:p[0],i:p[1],r:Number(p[2])})});return rows}
+function train(){const rows=parseRatings($('ratingsIn').value);
+if(rows.length<30){$('recOut').innerHTML='Please provide at least 30 rating rows.';return}
+const users=[...new Set(rows.map(r=>r.u))],items=[...new Set(rows.map(r=>r.i))];
+const ui=Object.fromEntries(users.map((u,i)=>[u,i])),ii=Object.fromEntries(items.map((v,i)=>[v,i]));
+const rand=rng(12);const test=rows.filter(()=>rand()<0.2);const testSet=new Set(test);
+const trainRows=rows.filter(r=>!testSet.has(r));
+const bias=trainRows.reduce((a,r)=>a+r.r,0)/trainRows.length;
+const RK=5,REG=0.5;const r2=rng(0);
+let U=users.map(()=>Array.from({length: RK},()=>(r2()-0.5)*0.2));
+let V=items.map(()=>Array.from({length: RK},()=>(r2()-0.5)*0.2));
+const byUser=users.map(()=>[]),byItem=items.map(()=>[]);
+trainRows.forEach(r=>{byUser[ui[r.u]].push(r);byItem[ii[r.i]].push(r)});
+for(let it=0;it<30;it++){
+users.forEach((u,ux)=>{const A=Array.from({length:RK},()=>Array(RK).fill(0));const b=Array(RK).fill(0);
+byUser[ux].forEach(r=>{const v=V[ii[r.i]];for(let j=0;j<RK;j++){b[j]+=v[j]*(r.r-bias);for(let k=0;k<RK;k++)A[j][k]+=v[j]*v[k]}});
+for(let j=0;j<RK;j++)A[j][j]+=REG;U[ux]=solve(A,b)});
+items.forEach((itn,ix)=>{const A=Array.from({length:RK},()=>Array(RK).fill(0));const b=Array(RK).fill(0);
+byItem[ix].forEach(r=>{const u=U[ui[r.u]];for(let j=0;j<RK;j++){b[j]+=u[j]*(r.r-bias);for(let k=0;k<RK;k++)A[j][k]+=u[j]*u[k]}});
+for(let j=0;j<RK;j++)A[j][j]+=REG;V[ix]=solve(A,b)})}
+const pred=(u,i)=>Math.max(1,Math.min(5,bias+U[ui[u]].reduce((a,v,k)=>a+v*V[ii[i]][k],0)));
+let se=0,seB=0;test.forEach(r=>{se+=(r.r-pred(r.u,r.i))**2;seB+=(r.r-bias)**2});
+trained={users,items,pred,rmse:Math.sqrt(se/test.length),base:Math.sqrt(seB/test.length),nTest:test.length,seen:new Set(trainRows.map(r=>r.u+'|'+r.i))};
+$('userSel').innerHTML=users.map(u=>'<option>'+u+'</option>').join('');show()}
+function show(){if(!trained)return;const u=$('userSel').value||trained.users[0];
+const recs=trained.items.filter(i=>!trained.seen.has(u+'|'+i)).map(i=>({i,p:trained.pred(u,i)})).sort((a,b)=>b.p-a.p).slice(0,5);
+$('recOut').innerHTML='<strong>ALS test RMSE '+trained.rmse.toFixed(4)+'</strong> vs mean baseline '+trained.base.toFixed(4)+' ('+trained.nTest+' held-out ratings, computed in your browser).<br><br><strong>Top 5 for '+u+':</strong><ol>'+recs.map(r=>'<li>'+r.i+' — predicted '+r.p.toFixed(2)+'</li>').join('')+'</ol>'}
+$('recSample').addEventListener('click',()=>{$('ratingsIn').value=sampleCsv();train()});
+$('trainAls').addEventListener('click',train);
+$('userSel').addEventListener('change',show);
+$('dlRec').addEventListener('click',()=>{if(!trained)return;const u=$('userSel').value||trained.users[0];
+const recs=trained.items.filter(i=>!trained.seen.has(u+'|'+i)).map(i=>({i,p:trained.pred(u,i)})).sort((a,b)=>b.p-a.p).slice(0,10);
+download('recommendations.csv','user,item,predicted_rating\n'+recs.map(r=>u+','+r.i+','+r.p.toFixed(3)).join('\n'),'text/csv')});
+$('ratingsIn').value=sampleCsv();train();
+</script>
 </body></html>
