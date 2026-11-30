@@ -27,6 +27,7 @@ ALS matrix factorization with user/item biases, implemented from scratch in NumP
 - Test RMSE 0.9154 vs 1.1155 mean baseline (20,000 ratings)
 - Live cold-start fold-in in the browser
 - "Because you rated…" explanations
+- Input-first: search 200 real titles and rate any of them
 
 ## Architecture
 
