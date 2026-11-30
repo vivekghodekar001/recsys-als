@@ -1,15 +1,25 @@
 import numpy as np
-from recsysals.core import make_ratings, ALS, evaluate
+from recsysals.core import ALS
 
-def test_ratings_masked():
-    R, mask = make_ratings(n_users=10, n_items=8)
-    assert R.shape == (10, 8) and (R[~mask] == 0).all()
+def _fixture():
+    rng = np.random.default_rng(0)
+    U = rng.normal(0, 1, (20, 3)); V = rng.normal(0, 1, (15, 3)); ratings = []
+    for u in range(20):
+        for i in range(15):
+            if rng.random() < 0.5:
+                ratings.append((u, i, float(np.clip(3.5 + U[u] @ V[i] * 0.5, 1, 5))))
+    return ratings
 
-def test_als_fits_shapes():
-    R, mask = make_ratings(n_users=12, n_items=9)
-    m = ALS(rank=4, iters=3).fit(R, mask)
-    assert m.predict_all().shape == (12, 9)
+def test_als_beats_mean_baseline():
+    ratings = _fixture(); model = ALS(rank=3, iters=15).fit(ratings, 20, 15)
+    rmse = np.sqrt(np.mean([(r - model.predict(u, i)) ** 2 for u, i, r in ratings]))
+    base = np.sqrt(np.mean([(r - model.mu) ** 2 for _, _, r in ratings]))
+    assert rmse < base
 
-def test_evaluate_beats_baseline():
-    res = evaluate()
-    assert res["test_rmse"] < res["mean_baseline_rmse"]
+def test_predictions_clipped():
+    model = ALS(rank=3, iters=5).fit(_fixture(), 20, 15)
+    assert 1 <= model.predict(0, 0) <= 5
+
+def test_factors_shapes():
+    model = ALS(rank=4, iters=3).fit(_fixture(), 20, 15)
+    assert model.U.shape == (20, 4) and model.V.shape == (15, 4)
